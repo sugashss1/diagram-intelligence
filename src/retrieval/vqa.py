@@ -38,7 +38,8 @@ def invoke_gemini(messages, timeout_seconds=100):
         print(e)
         raise RuntimeError("Gemini API request failed")
 
-def _post_to_vlm(url, api_key, payload, timeout_seconds):
+def _post_to_vlm(payload,url=DEFAULT_INVOKE_URL,  timeout_seconds=30):
+    api_key=os.getenv("NVIDIA_API_KEY")
     try:
         client = OpenAI(
         base_url = "https://integrate.api.nvidia.com/v1",
@@ -118,16 +119,60 @@ def answer_circuit_question(
     - Do not claim electrical correctness solely from internal graph consistency.
     - Give a concise general-text answer with source filenames when knowledge-base evidence is used."""
 
+    
+    xspice="""You are an ngspice XSPICE netlist generator. Emit ONLY valid, self-contained XSPICE decks that run cleanly with `ngspice -b`.
+
+    Hard rules:
+    1. Title line: Line 1 MUST be a plain circuit title (no markdown fences inside the deck, no leading blank line, no `spice` tag).
+    2. Domain separation: Keep analog nodes (V, I, R, C, L) strictly separated from digital event nodes. Never connect analog voltage sources directly to A-device digital inputs.
+    3. Bridges: Use `adc_bridge` for analog-to-digital inputs and `dac_bridge` for digital-to-analog outputs. Do NOT use `d_buffer` as an ADC bridge.
+    4. Port syntax: Use bracketed port vectors consistently for XSPICE `A` instances (e.g., `a_adc [a b] [a_d b_d] adc_in` and `a1 [a_d b_d] y_d and_gate`).
+    5. Models: Every `A` instance must reference a valid `.model` in the deck (e.g., `adc_bridge`, `dac_bridge`, `d_and`, `d_or`, `d_xor`, `d_nand`, `d_nor`, `d_inverter`). Do NOT assume built-in `.subckt` logic gates exist.
+    6. Netlist hygiene before output:
+    - Verify every driven net is consumed (or intentionally output) and every consumed net is driven.
+    - Keep parameter names conservative for standard ngspice XSPICE (`in_low`, `in_high`, `out_low`, `out_high`, `out_undef`, `rise_delay`, `fall_delay`).
+    - End with `.control` ... `.endc` and `.end`.
+    7. Output format: Return one ```spice code block, followed by a 3-line net-check summary listing inputs, bridges, and any floating/unconnected nets. 
+    
+    XSPICE Inverter Skeleton
+    * 1. Analog stimulus & optional loads
+    v_in in 0 pulse(0 5 0 1n 1n 5n 10n)
+    r_out out 0 10k
+
+    * 2. Analog -> digital bridge
+    a_adc [in] [in_d] adc_in
+
+    * 3. Digital core (A-devices only)
+    a_inv [in_d] out_d inv_gate
+
+    * 4. Digital -> analog bridge
+    a_dac [out_d] [out] dac_out
+
+    * 5. Models & control
+    .model adc_in adc_bridge(in_low=1.0 in_high=4.0)
+    .model dac_out dac_bridge(out_low=0.0 out_high=5.0 out_undef=2.5)
+    .model inv_gate d_inverter(rise_delay=1ns fall_delay=1ns)
+
+    .control
+    tran 0.1ns 20ns
+    run
+    print v(in) v(out)
+    .endc
+    .end"""
+
     payload = {
         "model": model_name,
         "temperature": 0.2,
         "top_p": 1.0,
         "max_tokens": 1200,
         "stream": False,
-        "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}, _image_part(image_path)]}],
+        "messages": [{"role": "user", "content": [{"type": "text", "text": prompt+xspice}, _image_part(image_path)]}],
     }
+
     try:
+        
         answer = invoke_gemini(payload["messages"])
+        # answer=_post_to_vlm(payload)
     except (OSError, KeyError, ValueError, error.URLError, error.HTTPError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"VQA invocation failed: {exc}") from exc
     return {"question": question, "answer": answer, "model": model_name, "retrieved_sources": retrieved, "mermaid": mermaid}

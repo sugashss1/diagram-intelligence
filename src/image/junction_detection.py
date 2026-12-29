@@ -53,7 +53,7 @@ def classify_junctions(segments, radius=10, angle_tolerance=18):
     candidates += [
         intersection
         for first, second in combinations(segments, 2)
-        if (intersection := segment_intersection(first, second)) is not None
+        if (intersection := segment_intersection(first, second)) is not None   #addes all intersection of the lines
     ]
 
     rows = []

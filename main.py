@@ -190,14 +190,16 @@ def run_pipeline(args):
         print("------------------------------------------------")
 
     _stage(f"Complete. Artifacts written to: {summary['output_dir']}")
-    return summary
+    return summary,vqa_response["answer"]
 
 
 def main(argv=None):
     args = parse_args(argv)
-    summary = run_pipeline(args)
+    summary,answer = run_pipeline(args)
     print(json.dumps(summary, indent=2))
+    return answer
 
 
 if __name__ == "__main__":
+    print(sys.argv)
     main(sys.argv[1:])

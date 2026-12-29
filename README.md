@@ -15,7 +15,7 @@ gemini_api="your-api-key"
 ## Installation
 
 ```bash
-git clone [https://github.com/sugashss1/diagram-intelligence.git](https://github.com/sugashss1/diagram-intelligence.git)
+git clone https://github.com/sugashss1/diagram-intelligence.git
 cd diagram-intelligence
 uv sync
 ```
@@ -49,4 +49,5 @@ uv run main.py [input] [options]
 | `--question` | `str` | `None` | Optional VQA question. Requires `--knowledge-base` and `gemini_api` in `.env`. |
 | `--knowledge-base` | `Path` | `knowledge_base` | Local directory with PDFs, JSON/Markdown symbol rules, and manuals for hybrid retrieval. |
 | `--rebuild-knowledge-index` | flag | `false` | Rebuild the persisted hybrid retrieval index before running VQA. |
+
 
